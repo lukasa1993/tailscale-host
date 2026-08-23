@@ -1,0 +1,16 @@
+[package]
+name = "tailscale-host"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "std fixture harness for tailscale-embassy-core"
+publish = false
+
+[dependencies]
+getrandom = "=0.3.4"
+pollster = "=0.4.0"
+tailscale-embassy-core = { path = "../tailscale-embassy-core" }
+
+[lints.rust]
+unsafe_code = "forbid"
