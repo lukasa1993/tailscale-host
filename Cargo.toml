@@ -8,12 +8,16 @@ description = "std fixture harness for tailscale-embassy-core"
 repository = "https://github.com/lukasa1993/tailscale-host"
 publish = false
 
+[features]
+default = []
+live = ["dep:ctrlc"]
+
 [dependencies]
-ctrlc = "=3.5.2"
+ctrlc = { version = "=3.5.2", optional = true }
 getrandom = "=0.3.4"
 pollster = "=0.4.0"
 rustls = { version = "=0.23.43", default-features = false, features = ["ring", "std"] }
-tailscale-embassy-core = { git = "https://github.com/lukasa1993/tailscale-embassy-core", rev = "5f103191af893fc6a17b2177c4da194b3895b203" }
+tailscale-embassy-core = { git = "https://github.com/lukasa1993/tailscale-embassy-core", rev = "1c8da2a52b2ea72d6663f685c88700f275eca163" }
 webpki-roots = "=1.0.9"
 zeroize = { version = "=1.9.0", features = ["alloc"] }
 

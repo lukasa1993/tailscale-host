@@ -19,6 +19,7 @@ and the DERP handshake.
 ```sh
 cargo test
 cargo run
+cargo build --features live
 ```
 
 The harness does not print auth keys or private keys. Persistent test identity

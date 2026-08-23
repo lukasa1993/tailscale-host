@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "live")]
 mod live;
 
 use std::convert::Infallible;
@@ -140,23 +141,32 @@ fn run_fixture() -> Result<(), &'static str> {
 
 fn main() {
     if let Ok(auth_key) = std::env::var("TAILSCALE_AUTH_KEY") {
-        let auth_key = zeroize::Zeroizing::new(auth_key);
-        match live::run(auth_key.as_str()) {
-            Ok(result) => {
-                println!(
-                    "live Tailscale connection passed: address={}, peers={}, DERP={} (region {}, home {})",
-                    result.local_ipv4,
-                    result.peer_count,
-                    result.derp_hostname,
-                    result.derp_region,
-                    result.home_derp_region
-                );
-                return;
+        #[cfg(feature = "live")]
+        {
+            let auth_key = zeroize::Zeroizing::new(auth_key);
+            match live::run(auth_key.as_str()) {
+                Ok(result) => {
+                    println!(
+                        "live Tailscale connection passed: address={}, peers={}, DERP={} (region {}, home {})",
+                        result.local_ipv4,
+                        result.peer_count,
+                        result.derp_hostname,
+                        result.derp_region,
+                        result.home_derp_region
+                    );
+                    return;
+                }
+                Err(error) => {
+                    eprintln!("live Tailscale connection failed: {error}");
+                    std::process::exit(1);
+                }
             }
-            Err(error) => {
-                eprintln!("live Tailscale connection failed: {error}");
-                std::process::exit(1);
-            }
+        }
+        #[cfg(not(feature = "live"))]
+        {
+            let _ = zeroize::Zeroizing::new(auth_key);
+            eprintln!("TAILSCALE_AUTH_KEY is set; rerun with `cargo run --features live`");
+            std::process::exit(2);
         }
     }
 
