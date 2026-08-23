@@ -144,8 +144,12 @@ fn main() {
         match live::run(auth_key.as_str()) {
             Ok(result) => {
                 println!(
-                    "live Tailscale connection passed: address={}, peers={}, DERP={} (region {})",
-                    result.local_ipv4, result.peer_count, result.derp_hostname, result.derp_region
+                    "live Tailscale connection passed: address={}, peers={}, DERP={} (region {}, home {})",
+                    result.local_ipv4,
+                    result.peer_count,
+                    result.derp_hostname,
+                    result.derp_region,
+                    result.home_derp_region
                 );
                 return;
             }

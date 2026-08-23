@@ -8,6 +8,7 @@ description = "std fixture harness for tailscale-embassy-core"
 publish = false
 
 [dependencies]
+ctrlc = "=3.5.2"
 getrandom = "=0.3.4"
 pollster = "=0.4.0"
 rustls = { version = "=0.23.43", default-features = false, features = ["ring", "std"] }
