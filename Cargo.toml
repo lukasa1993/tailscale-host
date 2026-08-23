@@ -2,9 +2,10 @@
 name = "tailscale-host"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.93"
 license = "MIT OR Apache-2.0"
 description = "std fixture harness for tailscale-embassy-core"
+repository = "https://github.com/lukasa1993/tailscale-host"
 publish = false
 
 [dependencies]
@@ -12,7 +13,7 @@ ctrlc = "=3.5.2"
 getrandom = "=0.3.4"
 pollster = "=0.4.0"
 rustls = { version = "=0.23.43", default-features = false, features = ["ring", "std"] }
-tailscale-embassy-core = { path = "../tailscale-embassy-core" }
+tailscale-embassy-core = { git = "https://github.com/lukasa1993/tailscale-embassy-core", rev = "5f103191af893fc6a17b2177c4da194b3895b203" }
 webpki-roots = "=1.0.9"
 zeroize = { version = "=1.9.0", features = ["alloc"] }
 
