@@ -872,18 +872,31 @@ fn answer_control_ping(url: &str) -> Result<(), String> {
 }
 
 fn parse_ping_url(url: &str) -> Result<PingUrl<'_>, String> {
-    let (tls, default_port, rest) = if let Some(rest) = url.strip_prefix("https://") {
-        (true, 443, rest)
-    } else if let Some(rest) = url.strip_prefix("http://") {
-        (false, 80, rest)
-    } else {
-        return Err("control ping URL has an unsupported scheme".into());
-    };
+    let (tls, default_port, rest) = parse_ping_scheme(url)?;
     let authority_end = rest.find(['/', '?']).unwrap_or(rest.len());
     let authority = &rest[..authority_end];
-    if authority.is_empty() || authority.contains('@') {
-        return Err("control ping URL has an invalid authority".into());
+    let path = parse_ping_path(rest, authority_end)?;
+    let (hostname, port) = parse_ping_authority(authority, default_port)?;
+    Ok(PingUrl {
+        tls,
+        hostname,
+        authority,
+        port,
+        path,
+    })
+}
+
+fn parse_ping_scheme(url: &str) -> Result<(bool, u16, &str), String> {
+    if let Some(rest) = url.strip_prefix("https://") {
+        Ok((true, 443, rest))
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        Ok((false, 80, rest))
+    } else {
+        Err("control ping URL has an unsupported scheme".into())
     }
+}
+
+fn parse_ping_path(rest: &str, authority_end: usize) -> Result<&str, String> {
     let path = if authority_end == rest.len() {
         "/"
     } else if rest.as_bytes()[authority_end] == b'/' {
@@ -895,11 +908,12 @@ fn parse_ping_url(url: &str) -> Result<PingUrl<'_>, String> {
     if !path.is_ascii() || path.bytes().any(|byte| byte <= 0x20 || byte == 0x7f) {
         return Err("control ping URL has an invalid request target".into());
     }
+    Ok(path)
+}
 
+fn parse_ping_authority(authority: &str, default_port: u16) -> Result<(&str, u16), String> {
     let (hostname, port) = match authority.rsplit_once(':') {
-        Some((hostname, port))
-            if !hostname.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) =>
-        {
+        Some((hostname, port)) if port.bytes().all(|b| b.is_ascii_digit()) => {
             let port = port
                 .parse::<u16>()
                 .map_err(|_| "control ping URL has an invalid port")?;
@@ -910,21 +924,18 @@ fn parse_ping_url(url: &str) -> Result<PingUrl<'_>, String> {
         }
         _ => (authority, default_port),
     };
-    if hostname.is_empty()
-        || hostname.len() > 253
-        || !hostname
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-    {
+    if !valid_ping_hostname(hostname) {
         return Err("control ping URL has an invalid hostname".into());
     }
-    Ok(PingUrl {
-        tls,
-        hostname,
-        authority,
-        port,
-        path,
-    })
+    Ok((hostname, port))
+}
+
+fn valid_ping_hostname(hostname: &str) -> bool {
+    !hostname.is_empty()
+        && hostname.len() <= 253
+        && hostname
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
 }
 
 async fn answer_control_ping_tls(
@@ -1179,4 +1190,58 @@ fn default_key_path() -> Result<PathBuf, String> {
     std::env::current_dir()
         .map(|directory| directory.join("target/tailscale-host-keys.bin"))
         .map_err(|error| format!("cannot locate host key storage: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_ping_url;
+
+    #[test]
+    fn ping_url_components_are_borrowed_and_defaults_are_exact() {
+        let secure = parse_ping_url("https://control.example/machine/ping?node=1").unwrap();
+        assert!(secure.tls);
+        assert_eq!(secure.hostname, "control.example");
+        assert_eq!(secure.authority, "control.example");
+        assert_eq!(secure.port, 443);
+        assert_eq!(secure.path, "/machine/ping?node=1");
+
+        let clear = parse_ping_url("http://control.example:8080").unwrap();
+        assert!(!clear.tls);
+        assert_eq!(clear.hostname, "control.example");
+        assert_eq!(clear.authority, "control.example:8080");
+        assert_eq!(clear.port, 8080);
+        assert_eq!(clear.path, "/");
+    }
+
+    #[test]
+    fn ping_url_rejects_ambiguous_or_unbounded_authorities() {
+        for url in [
+            "ftp://control.example/ping",
+            "https:///ping",
+            "https://user@control.example/ping",
+            "https://:443/ping",
+            "https://control.example:0/ping",
+            "https://control.example:65536/ping",
+            "https://control.example?ping=1",
+            "https://[2001:db8::1]/ping",
+            "https://control.example/space here",
+            "https://control.example/tab\there",
+            "https://control.example/delete\u{7f}here",
+        ] {
+            assert!(parse_ping_url(url).is_err(), "accepted {url}");
+        }
+        let overlong = format!("https://{}/ping", "a".repeat(254));
+        assert!(parse_ping_url(&overlong).is_err());
+
+        assert_eq!(
+            parse_ping_url("https://localhost/ping").unwrap().hostname,
+            "localhost"
+        );
+        assert_eq!(
+            parse_ping_url("https://control-node.example/ping")
+                .unwrap()
+                .hostname,
+            "control-node.example"
+        );
+    }
 }
